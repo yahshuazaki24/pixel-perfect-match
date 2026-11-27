@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application rules
+- Use authenticated TanStack routes and authenticated server functions for private workspace data; the UI gate is not an endpoint security boundary.
+- Keep tax rules in src/config/taxRates.ts and calculation logic in the tax feature; policy tests must assert each rate and form-selection rule.
+- Use uploaded PDFs from public/templates as immutable bases, and keep overlay positions in per-form configuration; never redraw official returns.
+- Keep mock access in a database RPC with owner-scoped policies and expiry enforcement; verified payment callbacks must replace the mock before collecting money.
+- Use a shared workspace shell and semantic CSS tokens for every page; no per-page styling colors.
