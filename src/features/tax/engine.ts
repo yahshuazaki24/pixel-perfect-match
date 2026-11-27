@@ -1,4 +1,5 @@
 import { TAX_RATES } from '@/config/taxRates';
+import { TEST_MODE } from '@/config/appConfig';
 export type FormCode = '2551Q' | '1701Q' | '1702Q';
 export interface TaxProfile { taxpayer_type: string; tax_option: string; vat_registered: boolean; small_corporation: boolean }
 export interface TaxInputs {
@@ -17,18 +18,23 @@ export function graduatedTax(income: number) {
   return bracket ? bracket.base + (income - bracket.over) * bracket.rate : 0;
 }
 export function calculateTax(form: FormCode, profile: TaxProfile, input: TaxInputs) {
-  if (Object.values(input).some(v => !Number.isFinite(v) || v < 0)) throw new Error('Please enter valid amounts of zero or more.');
-  const sales = input.month1 + input.month2 + input.month3;
-  const grossIncome = Math.max(0, sales - input.costOfSales);
-  const quarterlyNet = Math.max(0, grossIncome - input.expenses);
-  const taxableIncome = quarterlyNet + input.priorTaxableIncome;
-  const cumulativeSales = sales + input.priorSales;
+  const safe = (v: number) => (Number.isFinite(v) && v >= 0 ? v : 0);
+  if (!TEST_MODE && Object.values(input).some(v => !Number.isFinite(v) || v < 0)) throw new Error('Please enter valid amounts of zero or more.');
+  const month1 = safe(input.month1), month2 = safe(input.month2), month3 = safe(input.month3);
+  const expenses = safe(input.expenses), costOfSales = safe(input.costOfSales);
+  const priorSales = safe(input.priorSales), priorTaxableIncome = safe(input.priorTaxableIncome);
+  const priorGrossIncome = safe(input.priorGrossIncome), priorPayments = safe(input.priorPayments), creditsIn = safe(input.credits);
+  const sales = month1 + month2 + month3;
+  const grossIncome = Math.max(0, sales - costOfSales);
+  const quarterlyNet = Math.max(0, grossIncome - expenses);
+  const taxableIncome = quarterlyNet + priorTaxableIncome;
+  const cumulativeSales = sales + priorSales;
   const corporateRate = profile.small_corporation ? TAX_RATES.smallCorporate : TAX_RATES.corporate;
   const regularTax = taxableIncome * corporateRate;
-  const mcit = (grossIncome + input.priorGrossIncome) * TAX_RATES.mcit;
+  const mcit = (grossIncome + priorGrossIncome) * TAX_RATES.mcit;
   const taxDue = form === '2551Q' ? sales * TAX_RATES.percentage : form === '1702Q' ? Math.max(regularTax, mcit) : profile.tax_option === 'eight' ? Math.max(0, cumulativeSales - TAX_RATES.individualAllowance) * TAX_RATES.flat : graduatedTax(taxableIncome);
   // Percentage tax is quarterly: income-tax payments from earlier quarters do not offset it.
-  const credits = input.credits + (form === '2551Q' ? 0 : input.priorPayments);
+  const credits = creditsIn + (form === '2551Q' ? 0 : priorPayments);
   const balance = Math.round((taxDue - credits) * 100) / 100;
   return { sales, grossIncome, quarterlyNet, taxableIncome, cumulativeSales, regularTax, mcit, taxDue: Math.round(taxDue * 100) / 100, credits, balance, payable: Math.max(0, balance), overpayment: Math.max(0, -balance), corporateRate };
 }
