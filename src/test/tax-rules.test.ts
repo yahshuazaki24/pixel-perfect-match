@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { calculateTax, emptyInputs, graduatedTax, hasAccess, requiredForms } from '@/features/tax/engine';
+import { ACCESS_DAYS, FILING_PRICE } from '@/config/taxRates';
+import { profileSchema, taxInputSchema } from '@/features/workspace/schema';
+const sole={taxpayer_type:'sole',tax_option:'graduated',vat_registered:false,small_corporation:false};
+describe('requested tax rules',()=>{
+ it('charges 3% on quarterly receipts',()=>{expect(calculateTax('2551Q',sole,{...emptyInputs,month1:100000,month2:200000,month3:300000}).taxDue).toBe(18000)});
+ it.each([[250000,0],[300000,10000],[400000,30000],[600000,80000],[800000,130000],[1000000,190000],[2000000,490000],[3000000,810000],[8000000,2410000],[9000000,2760000]])('historical TRAIN tax at %i is %i',(income,tax)=>{expect(graduatedTax(income)).toBe(tax)});
+ it('uses cumulative taxable income',()=>{expect(calculateTax('1701Q',sole,{...emptyInputs,month1:200000,expenses:50000,priorTaxableIncome:150000}).taxDue).toBe(10000)});
+ it('8% deducts 250000 once from cumulative sales, then credits and payments',()=>{const r=calculateTax('1701Q',{...sole,tax_option:'eight'},{...emptyInputs,month1:300000,priorSales:200000,priorPayments:5000,credits:1000});expect(r.taxDue).toBe(20000);expect(r.payable).toBe(14000)});
+ it('8% below allowance is zero',()=>{expect(calculateTax('1701Q',{...sole,tax_option:'eight'},{...emptyInputs,month1:200000}).taxDue).toBe(0)});
+ it('corporate normal rate is 25%',()=>{expect(calculateTax('1702Q',{...sole,taxpayer_type:'corporation'},{...emptyInputs,month1:1000000,expenses:200000}).taxDue).toBe(200000)});
+ it('qualifying small corporate rate is 20%',()=>{expect(calculateTax('1702Q',{...sole,taxpayer_type:'corporation',small_corporation:true},{...emptyInputs,month1:1000000,expenses:200000}).taxDue).toBe(160000)});
+ it('MCIT is 2% of gross income and wins when higher',()=>{const r=calculateTax('1702Q',{...sole,taxpayer_type:'corporation'},{...emptyInputs,month1:1000000,costOfSales:200000,expenses:790000});expect(r.mcit).toBe(16000);expect(r.taxDue).toBe(16000)});
+ it('sole graduated non-VAT requires 2551Q and 1701Q',()=>expect(requiredForms(sole)).toEqual(['2551Q','1701Q']));
+ it('sole 8% requires only 1701Q',()=>expect(requiredForms({...sole,tax_option:'eight'})).toEqual(['1701Q']));
+ it('corporation requires only 1702Q',()=>expect(requiredForms({...sole,taxpayer_type:'corporation'})).toEqual(['1702Q']));
+ it('VAT is unsupported',()=>expect(requiredForms({...sole,vat_registered:true})).toEqual([]));
+ it('quarter unlock costs 500 pesos',()=>expect(FILING_PRICE).toBe(500));
+ it('quarter access lasts 60 days',()=>{expect(ACCESS_DAYS).toBe(60);const start=Date.UTC(2026,0,1);const expiry=new Date(start+ACCESS_DAYS*86400000).toISOString();expect(hasAccess(expiry,start+59*86400000)).toBe(true);expect(hasAccess(expiry,start+60*86400000)).toBe(false)});
+ it('rejects negative numeric inputs',()=>{expect(taxInputSchema.safeParse({...emptyInputs,month1:-1}).success).toBe(false);expect(()=>calculateTax('2551Q',sole,{...emptyInputs,month1:-1})).toThrow()});
+ it('requires formatted 12-digit TIN',()=>{const p={...sole,business_name:'Sample Store',address:'Sample Street Manila',rdo_code:'001',tin:'123-456-789-000'};expect(profileSchema.safeParse(p).success).toBe(true);expect(profileSchema.safeParse({...p,tin:'123'}).success).toBe(false)});
+ it('percentage tax does not deduct previous income-tax payments',()=>{expect(calculateTax('2551Q',sole,{...emptyInputs,month1:100000,priorPayments:5000,credits:1000}).payable).toBe(2000)});
+});
