@@ -17,7 +17,7 @@ export async function generatePdf(form:FormCode,profile:ProfileInput,input:TaxIn
   if(!TEST_MODE)throw new Error('TODO: The official BIR 1701Q template was not attached. PDF generation is unavailable.');
   const doc=await PDFDocument.create();const page=doc.addPage([612,792]);const font=await doc.embedFont(StandardFonts.Helvetica);
   const vals=formValues(form,profile,input,quarter,year);
-  const lines=[`BIR Form 1701Q (TEST MODE PLACEHOLDER — official template not attached)`,`Period: Q${quarter} ${year}`,`Business: ${profile.business_name||'(blank)'}`,`TIN: ${profile.tin||'(blank)'}  RDO: ${profile.rdo_code||'(blank)'}`,`Gross Sales: ${Number(vals['grossReceipts']??0).toFixed(2)}`,`Tax Due: ${Number(vals['scheduleTax']??0).toFixed(2)}`,`Credits: ${Number(vals['scheduleCredits']??0).toFixed(2)}`,`Total Payable: ${Number(vals['totalAmountPayable']??0).toFixed(2)}`];
+  const lines=[`BIR Form 1701Q (TEST MODE PLACEHOLDER - official template not attached)`,`Period: Q${quarter} ${year}`,`Business: ${profile.business_name||'(blank)'}`,`TIN: ${profile.tin||'(blank)'}  RDO: ${profile.rdo_code||'(blank)'}`,`Gross Sales: ${Number(vals['grossReceipts']??0).toFixed(2)}`,`Tax Due: ${Number(vals['scheduleTax']??0).toFixed(2)}`,`Credits: ${Number(vals['scheduleCredits']??0).toFixed(2)}`,`Total Payable: ${Number(vals['totalAmountPayable']??0).toFixed(2)}`];
   lines.forEach((l,i)=>page.drawText(l,{x:50,y:730-i*24,size:11,font}));
   doc.setTitle(`BIR 1701Q Q${quarter} ${year}`);return doc.save();
  }

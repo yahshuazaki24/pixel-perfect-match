@@ -6,3 +6,8 @@
 - [x] Missing 1701Q placeholder with explicit TODO
 - [x] Manual filing guide, filed dates and history
 - [x] Desktop/mobile and signed-in end-to-end verification
+
+## Test mode
+- [x] Flag-controlled UI bypasses and isolated no-login workspace
+- [x] Preserve server authentication, RLS, official templates and normal-mode rules
+- [x] Verify blank inputs, downloads, persistence and flag-off tests

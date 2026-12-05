@@ -35,3 +35,5 @@ use the editor.
 - Use uploaded PDFs from public/templates as immutable bases, and keep overlay positions in per-form configuration; never redraw official returns.
 - Keep mock access in a database RPC with owner-scoped policies and expiry enforcement; verified payment callbacks must replace the mock before collecting money.
 - Use a shared workspace shell and semantic CSS tokens for every page; no per-page styling colors.
+
+- TEST_MODE may bypass UI workflow requirements, never server authentication or RLS; no-login testing uses a separate browser-only workspace, and disabling the flag restores normal access.

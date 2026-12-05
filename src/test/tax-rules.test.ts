@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+vi.mock('@/config/appConfig', () => ({ TEST_MODE: false }));
+import { describe, expect, it, vi } from 'vitest';
 import { calculateTax, emptyInputs, graduatedTax, hasAccess, requiredForms } from '@/features/tax/engine';
 import { ACCESS_DAYS, FILING_PRICE } from '@/config/taxRates';
 import { profileSchema, taxInputSchema } from '@/features/workspace/schema';

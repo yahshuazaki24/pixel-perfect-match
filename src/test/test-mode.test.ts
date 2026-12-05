@@ -1,0 +1,12 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+vi.mock('@/config/appConfig',()=>({TEST_MODE:true}));
+import { profileSchema } from '@/features/workspace/schema';
+import { calculateTax, emptyInputs } from '@/features/tax/engine';
+import { readTestWorkspace, saveTestProfile, saveTestFiling, unlockTestQuarter } from '@/features/workspace/testStore';
+const profile={business_name:'',address:'',tin:'',rdo_code:'',taxpayer_type:'sole' as const,tax_option:'graduated' as const,vat_registered:false,small_corporation:false};
+beforeEach(()=>localStorage.clear());
+it('accepts blank profile text in test mode',()=>expect(profileSchema.parse(profile).tin).toBe(''));
+it.each(['2551Q','1701Q','1702Q'] as const)('computes zero from blank values for %s',form=>{expect(calculateTax(form,profile,emptyInputs).payable).toBe(0)});
+it('persists an incomplete profile',()=>{saveTestProfile({...profile,business_name:'Partial'});expect(readTestWorkspace().profile.business_name).toBe('Partial');expect(readTestWorkspace().profile.tin).toBe('')});
+it('records Filed without requiring payment or prior generation',()=>{saveTestFiling({form:'1701Q',quarter:4,year:2026,inputs:emptyInputs,status:'Filed'});const row=readTestWorkspace().filings[0];expect(row?.status).toBe('Filed');expect(row?.filed_at).toBeTruthy()});
+it('mock pay unlocks exactly 60 days',()=>{unlockTestQuarter(4,2026);const row=readTestWorkspace().subscriptions[0];if(!row)throw new Error('No subscription');expect(new Date(row.expires_at).getTime()-new Date(row.paid_at).getTime()).toBe(60*86400000)});
